@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.3](https://github.com/pagopa/emd-message-core/compare/v1.8.2...v1.8.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** bump the non-major-updates group across 1 directory with 9 updates ([#147](https://github.com/pagopa/emd-message-core/issues/147)) ([054d3ac](https://github.com/pagopa/emd-message-core/commit/054d3ac506c62cc41723764b56f9fe5487850ecc))
+
 ## [1.8.2](https://github.com/pagopa/emd-message-core/compare/v1.8.1...v1.8.2) (2026-11-19)
 
 
