@@ -3,6 +3,11 @@ package it.gov.pagopa.message.service;
 import it.gov.pagopa.message.config.ExceptionMap;
 import it.gov.pagopa.message.connector.CitizenConnectorImpl;
 import it.gov.pagopa.message.dto.ResponseMessageMapperObjectToDTO;
+import it.gov.pagopa.message.enums.MessageState;
+import it.gov.pagopa.message.dto.MessageCursorCodec;
+import it.gov.pagopa.message.dto.MessageKeysetPage;
+import it.gov.pagopa.message.dto.MessageSearchCursor;
+import it.gov.pagopa.message.dto.MessageSearchParameter;
 import it.gov.pagopa.message.dto.MessageSearchResponseDTO;
 import it.gov.pagopa.message.dto.ResponseMessageDTO;
 import it.gov.pagopa.message.model.Message;
@@ -10,22 +15,21 @@ import it.gov.pagopa.message.constants.MessageCoreConstants.ExceptionMessage;
 import it.gov.pagopa.message.constants.MessageCoreConstants.ExceptionName;
 import it.gov.pagopa.message.repository.MessageRepository;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentMatchers;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import static it.gov.pagopa.message.utils.TestUtils.*;
 import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -35,10 +39,13 @@ import java.util.List;
         MessageCoreServiceImpl.class,
 })
 class MessageCoreServiceTest {
+
     @MockitoBean
     MessageProducerServiceImpl messageProducerService;
+    
     @MockitoBean
     CitizenConnectorImpl citizenConnector;
+    
     @MockitoBean
     ResponseMessageMapperObjectToDTO messageMapperObjectToDTO;
 
@@ -51,6 +58,8 @@ class MessageCoreServiceTest {
     @MockitoBean
     ExceptionMap exceptionMap;
 
+    @MockitoBean
+    private MessageCursorCodec cursorCodec;
 
     @Test
     void sendMessage_Ok()  {
@@ -82,52 +91,90 @@ class MessageCoreServiceTest {
      */
     @Test
     void searchMessages_Ok() {
+
         // Given
         String messageId = "MSG_ID";
         String recipientId = "RECIPIENT_ID";
         String originId = "ORIGIN_ID";
+        MessageState messageState = MessageState.ERROR;
+        String cursor = "CURSOR";
         LocalDateTime now = LocalDateTime.now();
-        int page = 0;
         int size = 10;
         List<String> fields = List.of("messageId", "recipientId");
 
+        MessageSearchParameter params = new MessageSearchParameter();
+        params.setMessageId(messageId);
+        params.setRecipientId(recipientId);
+        params.setOriginId(originId);
+        params.setState(messageState);
+        params.setStartDate(now);
+        params.setEndDate(now);
+        params.setCursor(cursor);
+        params.setSize(size);
+        params.setFields(fields);
+
         Message messageMock = new Message();
         messageMock.setMessageId(messageId);
+        messageMock.setId("66f2a1b2c3d4e5f678901234");
+        messageMock.setMessageRegistrationDate("2026-09-28T10:00:00");
 
         ResponseMessageDTO messageDtoMock = ResponseMessageDTO.builder()
-                .messageId(messageId)
-                .build();
+                                                .messageId(messageId)
+                                                .build();
 
-        // Mock Repository: search restituisce un Flux con un elemento
+        /*
+        * Il service riceve il cursor come String e lo decodifica
+        * prima di chiamare il repository.
+        */
+        MessageSearchCursor decodedCursor = new MessageSearchCursor("2026-09-28T09:59:00", "66f2a1b2c3d4e5f678901233");
+
+        when(cursorCodec.decode(cursor))
+                .thenReturn(decodedCursor);
+
+        /*
+        * Il repository ora restituisce una MessageKeysetPage.
+        */
+        MessageKeysetPage<Message> repositoryResult = new MessageKeysetPage<>(List.of(messageMock), true, "NEXT_CURSOR");
+
         when(messageRepository.searchMessages(
-                org.mockito.ArgumentMatchers.eq(messageId),
-                org.mockito.ArgumentMatchers.eq(recipientId),
-                org.mockito.ArgumentMatchers.eq(originId),
-                org.mockito.ArgumentMatchers.eq(now),
-                org.mockito.ArgumentMatchers.eq(now),
-                org.mockito.ArgumentMatchers.anyInt(),
-                org.mockito.ArgumentMatchers.anyInt(),
-                org.mockito.ArgumentMatchers.anySet()))
-            .thenReturn(reactor.core.publisher.Flux.just(messageMock));
+                eq(params),
+                eq(decodedCursor),
+                anyInt(),
+                anySet()
+        )).thenReturn(Mono.just(repositoryResult));
 
-        // Mock Repository: count restituisce 1
-        when(messageRepository.countMessages(messageId, recipientId, originId, now, now))
+        /*
+        * Mock del count.
+        */
+        when(messageRepository.countMessages(eq(params)))
             .thenReturn(Mono.just(1L));
-
-        // Mock Mapper
-        when(messageMapperObjectToDTO.map(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anySet()))
+        /*
+        * Mock del mapper.
+        */
+        when(messageMapperObjectToDTO.map(any(), anySet()))
             .thenReturn(messageDtoMock);
 
         // When & Then
-        StepVerifier.create(messageCoreService.searchMessages(messageId, recipientId, originId, now, now, page, size, fields))
-                .assertNext(response -> {
-                    org.junit.jupiter.api.Assertions.assertNotNull(response);
-                    org.junit.jupiter.api.Assertions.assertEquals(1, response.getContent().size());
-                    org.junit.jupiter.api.Assertions.assertEquals(1L, response.getTotalElements());
-                    org.junit.jupiter.api.Assertions.assertEquals(0, response.getPage());
-                    org.junit.jupiter.api.Assertions.assertEquals(size, response.getSize());
-                })
-                .verifyComplete();
+        StepVerifier.create(messageCoreService.searchMessages(params))
+        .assertNext(response -> {
+            // Utilizzo di Assertions. per evitare ambiguità JUnit 4/5
+            Assertions.assertNotNull(response);
+            
+            // Content
+            Assertions.assertEquals(1, response.getContent().size());
+            Assertions.assertEquals(messageId, response.getContent().get(0).getMessageId());
+            
+            // Count
+            Assertions.assertEquals(1L, response.getTotalElements());
+            
+            // Pagination
+            Assertions.assertEquals(10, response.getSize());
+            Assertions.assertTrue(response.isHasNext());
+            Assertions.assertEquals("NEXT_CURSOR", response.getNextCursor());
+            
+            Assertions.assertEquals(1, response.getTotalPages());
+        })
+        .verifyComplete();
     }
 
     /**
@@ -139,18 +186,28 @@ class MessageCoreServiceTest {
     @Test
     void searchMessages_EmptyResult_Ok() {
         // Given
-        when(messageRepository.searchMessages(any(), any(), any(), any(), any(), anyInt(), anyInt(), anySet()))
-            .thenReturn(reactor.core.publisher.Flux.empty());
-        when(messageRepository.countMessages(any(), any(), any(), any(), any()))
+        MessageSearchParameter params = new MessageSearchParameter();
+        params.setSize(10);
+        when(messageRepository.searchMessages(any(), any(), anyInt(), anySet()))
+            .thenReturn(Mono.just(new MessageKeysetPage<>(List.of(), false, null)));
+
+        when(messageRepository.countMessages(any()))
             .thenReturn(Mono.just(0L));
 
         // When & Then
-        StepVerifier.create(messageCoreService.searchMessages(null, null, null, null, null, 0, 10, null))
-                .assertNext(response -> {
-                    org.junit.jupiter.api.Assertions.assertTrue(response.getContent().isEmpty());
-                    org.junit.jupiter.api.Assertions.assertEquals(0, response.getTotalElements());
-                })
-                .verifyComplete();
+        StepVerifier.create(messageCoreService.searchMessages(params))
+            .assertNext(response -> {
+                // Utilizzo di Assertions. per evitare l'errore ambiguous JUnit 4/5
+                Assertions.assertTrue(response.getContent().isEmpty(), "La lista dei risultati dovrebbe essere vuota");
+                Assertions.assertEquals(0L, response.getTotalElements(), "Il totale degli elementi dovrebbe essere 0");
+                Assertions.assertEquals(0, response.getTotalPages(), "Il totale delle pagine dovrebbe essere 0");
+                Assertions.assertFalse(response.isHasNext(), "hasNext dovrebbe essere false");
+            })
+            .verifyComplete();
+
+        // Verifichiamo che il repository sia stato effettivamente chiamato con l'oggetto params
+        verify(messageRepository).searchMessages(eq(params), any(), anyInt(), anySet());
+        verify(messageRepository).countMessages(eq(params));
     }
 
     /**
@@ -162,20 +219,31 @@ class MessageCoreServiceTest {
     @Test
     void searchMessages_CappedPagination_Ok() {
         int requestedSize = 500;
-        int maxSize = 100; // Assumed maxPageSize configuration
+        int maxSize = 100;
 
-        when(messageRepository.searchMessages(any(), any(), any(), any(), any(), anyInt(), ArgumentMatchers.eq(maxSize), anySet()))
-            .thenReturn(Flux.empty());
-        when(messageRepository.countMessages(any(), any(), any(), any(), any()))
+        MessageSearchParameter params = new MessageSearchParameter();
+        params.setSize(requestedSize);
+
+        when(messageRepository.searchMessages(any(), any(), eq(maxSize), anySet()))
+            .thenReturn(Mono.just(new MessageKeysetPage<>(List.of(), false, null)));
+        
+            when(messageRepository.countMessages(any()))
             .thenReturn(Mono.just(0L));
 
-        StepVerifier.create(messageCoreService.searchMessages(null, null, null, null, null, 0, requestedSize, null))
-                .expectNextCount(1)
-                .verifyComplete();
+        StepVerifier.create(messageCoreService.searchMessages(params))
+            .assertNext(response -> {
+                // Verifichiamo che la risposta indichi la size effettivamente utilizzata (quella cappata)
+                Assertions.assertEquals(maxSize, response.getSize(), "La size nella risposta dovrebbe essere quella cappata");
+            })
+            .verifyComplete();
 
-        // Verifica che al repository sia arrivato 100 invece di 500
-        org.mockito.Mockito.verify(messageRepository).searchMessages(any(), any(), any(), any(), any(), anyInt(), ArgumentMatchers.eq(maxSize), anySet());
+        // Verifica finale: conferma che il Service abbia invocato il repository con 100 e non con 500
+        verify(messageRepository).searchMessages(any(), any(), eq(maxSize), anySet());
+        
+        // Verifichiamo anche che countMessages sia stato chiamato
+        verify(messageRepository).countMessages(any());
     }
+
 
     @Test
     void getMessage_Ok() {

@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.8.2](https://github.com/pagopa/emd-message-core/compare/v1.8.1...v1.8.2) (2026-11-19)
+
+
+### Bug Fixes
+
+* [MMC-1422] Handle downstream WebClient error responses ([#145](https://github.com/pagopa/emd-message-core/issues/145)) ([9a035e5](https://github.com/pagopa/emd-message-core/commit/9a035e50855d018b8de28e9e4356710871e2b7cd))
+
+## [1.8.1](https://github.com/pagopa/emd-message-core/compare/v1.8.0...v1.8.1) (2026-11-09)
+
+
+### Bug Fixes
+
+* [MMC-1315] Tpp refactor ([#141](https://github.com/pagopa/emd-message-core/issues/141)) ([e705a0f](https://github.com/pagopa/emd-message-core/commit/e705a0f20ae9843038064852e1f1612c113f9e4c))
+
+# [1.8.0](https://github.com/pagopa/emd-message-core/compare/v1.7.0...v1.8.0) (2026-11-03)
+
+
+### Features
+
+* [MMC-776] kafka scaling improvements ([#117](https://github.com/pagopa/emd-message-core/issues/117)) ([cd4b4f2](https://github.com/pagopa/emd-message-core/commit/cd4b4f2323798406ffaa947fd449fe06e7437744))
+
+# [1.7.0](https://github.com/pagopa/emd-message-core/compare/v1.6.2...v1.7.0) (2026-10-22)
+
+
+### Features
+
+* [MMC-1216] Add state parameter to search request ([#140](https://github.com/pagopa/emd-message-core/issues/140)) ([7790970](https://github.com/pagopa/emd-message-core/commit/77909701d71a0e6b0ab9ee5e51b999d5bc0154bc))
+
+## [1.6.2](https://github.com/pagopa/emd-message-core/compare/v1.6.1...v1.6.2) (2026-10-08)
+
+
+### Bug Fixes
+
+* [MMC-1073] Reduce RU consumption ([#136](https://github.com/pagopa/emd-message-core/issues/136)) ([a2c7d1d](https://github.com/pagopa/emd-message-core/commit/a2c7d1df6d4967165cc4c25e8bb0f05e57d0eaf4))
+
 ## [1.6.1](https://github.com/pagopa/emd-message-core/compare/v1.6.0...v1.6.1) (2026-09-16)
 
 
